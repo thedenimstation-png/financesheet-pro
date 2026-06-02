@@ -1,0 +1,229 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  SUPER_ADMIN
+  ADMIN
+  CFO
+  STAFF
+  MANAGER_DEPT
+  VIEW_ONLY
+}
+
+enum AccountType {
+  ASSET
+  LIABILITY
+  EQUITY
+  INCOME
+  EXPENSE
+}
+
+enum TransactionType {
+  INCOME
+  EXPENSE
+}
+
+enum TransactionStatus {
+  DRAFT
+  CONFIRMED
+  CANCELLED
+}
+
+enum InvoiceStatus {
+  DRAFT
+  SENT
+  PAID
+  OVERDUE
+  CANCELLED
+}
+
+enum BillStatus {
+  DRAFT
+  RECEIVED
+  PAID
+  OVERDUE
+}
+
+model Company {
+  id              String        @id @default(cuid())
+  name            String
+  taxId           String?
+  address         String?
+  fiscalYearStart Int           @default(1)
+  currency        String        @default("IDR")
+  createdAt       DateTime      @default(now())
+  users           User[]
+  accounts        Account[]
+  transactions    Transaction[]
+  categories      Category[]
+  budgets         Budget[]
+  departments     Department[]
+  invoices        Invoice[]
+  bills           Bill[]
+  bankAccounts    BankAccount[]
+  auditLogs       AuditLog[]
+  notifications   Notification[]
+}
+
+model User {
+  id           String         @id @default(cuid())
+  name         String
+  email        String         @unique
+  password     String
+  role         Role           @default(STAFF)
+  companyId    String
+  company      Company        @relation(fields: [companyId], references: [id])
+  createdAt    DateTime       @default(now())
+  transactions Transaction[]
+  auditLogs    AuditLog[]
+  notifications Notification[]
+}
+
+model Account {
+  id           String        @id @default(cuid())
+  code         String
+  name         String
+  type         AccountType
+  parentId     String?
+  parent       Account?      @relation("AccountChildren", fields: [parentId], references: [id])
+  children     Account[]     @relation("AccountChildren")
+  companyId    String
+  company      Company       @relation(fields: [companyId], references: [id])
+  isActive     Boolean       @default(true)
+  level        Int           @default(1)
+  transactions Transaction[]
+  budgets      Budget[]
+  createdAt    DateTime      @default(now())
+
+  @@unique([code, companyId])
+}
+
+model Category {
+  id           String          @id @default(cuid())
+  name         String
+  type         TransactionType
+  parentId     String?
+  parent       Category?       @relation("CategoryChildren", fields: [parentId], references: [id])
+  children     Category[]      @relation("CategoryChildren")
+  companyId    String
+  company      Company         @relation(fields: [companyId], references: [id])
+  transactions Transaction[]
+}
+
+model Department {
+  id        String   @id @default(cuid())
+  name      String
+  companyId String
+  company   Company  @relation(fields: [companyId], references: [id])
+  budgets   Budget[]
+}
+
+model Transaction {
+  id            String            @id @default(cuid())
+  type          TransactionType
+  date          DateTime
+  amount        Float
+  accountId     String
+  account       Account           @relation(fields: [accountId], references: [id])
+  categoryId    String?
+  category      Category?         @relation(fields: [categoryId], references: [id])
+  reference     String?
+  description   String?
+  status        TransactionStatus @default(DRAFT)
+  attachmentUrl String?
+  createdById   String
+  createdBy     User              @relation(fields: [createdById], references: [id])
+  companyId     String
+  company       Company           @relation(fields: [companyId], references: [id])
+  vendorName    String?
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+}
+
+model Budget {
+  id           String     @id @default(cuid())
+  accountId    String
+  account      Account    @relation(fields: [accountId], references: [id])
+  departmentId String?
+  department   Department? @relation(fields: [departmentId], references: [id])
+  periodStart  DateTime
+  periodEnd    DateTime
+  amount       Float
+  version      Int        @default(1)
+  companyId    String
+  company      Company    @relation(fields: [companyId], references: [id])
+  createdAt    DateTime   @default(now())
+}
+
+model Invoice {
+  id           String        @id @default(cuid())
+  number       String
+  contactName  String
+  contactEmail String?
+  issueDate    DateTime
+  dueDate      DateTime
+  total        Float
+  status       InvoiceStatus @default(DRAFT)
+  companyId    String
+  company      Company       @relation(fields: [companyId], references: [id])
+  items        String        @default("[]")
+  createdAt    DateTime      @default(now())
+}
+
+model Bill {
+  id         String     @id @default(cuid())
+  number     String
+  vendorName String
+  issueDate  DateTime
+  dueDate    DateTime
+  total      Float
+  status     BillStatus @default(DRAFT)
+  companyId  String
+  company    Company    @relation(fields: [companyId], references: [id])
+  items      String     @default("[]")
+  createdAt  DateTime   @default(now())
+}
+
+model BankAccount {
+  id             String  @id @default(cuid())
+  name           String
+  bankName       String
+  accountNumber  String
+  currency       String  @default("IDR")
+  currentBalance Float   @default(0)
+  companyId      String
+  company        Company @relation(fields: [companyId], references: [id])
+}
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  entityType  String
+  entityId    String
+  action      String
+  oldValue    String?
+  description String?
+  timestamp   DateTime @default(now())
+  companyId   String
+  company     Company  @relation(fields: [companyId], references: [id])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  title     String
+  message   String
+  type      String
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+  companyId String
+  company   Company  @relation(fields: [companyId], references: [id])
+}
